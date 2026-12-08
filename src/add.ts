@@ -1,175 +1,274 @@
 #!/usr/bin/env node
 import chalk from 'chalk';
-import { execSync } from 'child_process';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import inquirer from 'inquirer';
-import path, { resolve } from 'path';
-import detectTailwindVersion from './utils/detectTailwindVersion.js';
-import getPackageManager from './utils/getPackageManager.js';
-import installDependenciesCommand from './utils/installDependenciesCommand.js';
-import prettierConfigContents from './utils/prettierConfigContent.js';
-
-export type TailwindConfigFileExtension = 'ts' | 'js';
-export type ConfigKey = 'base' | 'v3' | 'v4';
-
-interface PrettierConfigFileResult {
-  tailwindCssVersion: number;
-}
+import detectTailwindVersion, {
+  findTailwindConfigFile,
+  findTailwindStylesheet,
+  hasTailwind
+} from './utils/detectTailwindVersion.js';
+import getPackageManager, {
+  type PackageManager
+} from './utils/getPackageManager.js';
+import installDependenciesCommand, {
+  runScriptCommand
+} from './utils/installDependenciesCommand.js';
+import {
+  readPackageJson,
+  writePackageJson,
+  type PackageJson
+} from './utils/packageJson.js';
+import createPrettierConfigContent, {
+  type TailwindOptions
+} from './utils/prettierConfigContent.js';
 
 const projectPath = process.cwd();
-const prettierIgnoreData: string[] = ['node_modules', 'dist', 'build'];
+const args = new Set(process.argv.slice(2));
+const acceptDefaults = args.has('--yes') || args.has('-y');
+
+const prettierIgnorePatterns = [
+  'node_modules',
+  'dist',
+  'build',
+  'out',
+  'coverage',
+  '.next',
+  '.nuxt',
+  '.output',
+  '.svelte-kit',
+  '.turbo',
+  '.vercel',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'bun.lock'
+];
+
 const prettierScripts: Record<string, string> = {
   'prettier:check': 'prettier -c .',
   prettier: 'prettier -w -u .'
 };
 
+/** Other config files Prettier would pick up instead of / alongside ours. */
+const otherPrettierConfigFiles = [
+  '.prettierrc',
+  '.prettierrc.json',
+  '.prettierrc.yaml',
+  '.prettierrc.yml',
+  '.prettierrc.json5',
+  '.prettierrc.js',
+  '.prettierrc.mjs',
+  '.prettierrc.cjs',
+  '.prettierrc.ts',
+  '.prettierrc.mts',
+  '.prettierrc.cts',
+  '.prettierrc.toml',
+  'prettier.config.js',
+  'prettier.config.mjs',
+  'prettier.config.cjs',
+  'prettier.config.ts',
+  'prettier.config.mts',
+  'prettier.config.cts'
+];
+
 const printLine = () =>
   console.log(chalk.cyan('────────────────────────────────────────────'));
 
-const printBanner = () => {
-  console.clear();
-  console.log(
-    chalk.bgBlue.white.bold('  PRETTIER CONFIGURATION SETUP  ')
+const success = (message: string) =>
+  console.log(chalk.green.bold(`✅ ${message}`));
+const warn = (message: string) => console.log(chalk.yellow(`⚠️  ${message}`));
+
+const fail = (message: string, error?: unknown): never => {
+  console.error(
+    chalk.red.bold(`\n❌ ${message}`),
+    error instanceof Error ? error.message : (error ?? '')
   );
-  printLine();
+  process.exit(1);
 };
 
-const installDependencies = async (
-  additionalDependencies: string[] = []
-): Promise<void> => {
-  const packageManager = await getPackageManager();
-  const dependencies = [
-    'prettier',
-    '@harshalkatakiya/prettier-config',
-    ...additionalDependencies
-  ];
-  const installCommand = installDependenciesCommand(packageManager, dependencies);
+const confirm = async (message: string, defaultValue: boolean) => {
+  if (acceptDefaults) return defaultValue;
+  const { answer } = await inquirer.prompt<{ answer: boolean }>([
+    { type: 'confirm', name: 'answer', message, default: defaultValue }
+  ]);
+  return answer;
+};
+
+const installDependencies = (
+  packageManager: PackageManager,
+  withTailwind: boolean
+): void => {
+  const dependencies = ['prettier', '@harshalkatakiya/prettier-config'];
+  if (withTailwind) dependencies.push('prettier-plugin-tailwindcss');
+  const command = installDependenciesCommand(packageManager, dependencies);
+  console.log(
+    chalk.blueBright(`\nInstalling dependencies: ${chalk.dim(command)}\n`)
+  );
   try {
-    console.log(chalk.blueBright('\nInstalling dependencies...'));
-    execSync(installCommand, { stdio: 'inherit' });
-    console.log(chalk.green.bold('\n✅ Dependencies installed successfully!\n'));
+    execSync(command, { stdio: 'inherit', cwd: projectPath });
+    success('Dependencies installed\n');
   } catch (error) {
-    console.error(
-      chalk.red.bold('\n❌ Failed to install dependencies:'),
-      (error as Error).message
-    );
-    process.exit(1);
+    fail('Failed to install dependencies:', error);
   }
+};
+
+const resolveTailwindOptions = (
+  packageJson: PackageJson | null
+): { options: TailwindOptions; needsReview: boolean } => {
+  const version = detectTailwindVersion(projectPath, packageJson);
+  if (version === 3) {
+    const configFile = findTailwindConfigFile(projectPath);
+    return {
+      options: { version, configFile: configFile ?? 'tailwind.config.js' },
+      needsReview: !configFile
+    };
+  }
+  const stylesheet = findTailwindStylesheet(projectPath);
+  return {
+    options: { version, stylesheet: stylesheet ?? 'src/app/globals.css' },
+    needsReview: !stylesheet
+  };
 };
 
 const createPrettierConfigFile = async (
-  isTailwindEnabled: boolean
-): Promise<PrettierConfigFileResult> => {
-  // const langKey: TailwindConfigFileExtension = isTypeScriptProject(projectPath) ? 'ts' : 'js';
-  const configFilePath = path.join(projectPath, `prettier.config.js`);
-  const tailwindCssVersion = detectTailwindVersion(projectPath);
-  const configContent =
-    prettierConfigContents['js'][
-    isTailwindEnabled
-      ? tailwindCssVersion === 3
-        ? 'v3'
-        : 'v4'
-      : 'base'
-    ];
-  if (existsSync(configFilePath)) {
-    const { replace } = await inquirer.prompt([
-      {
-        type: 'confirm',
-        name: 'replace',
-        message: chalk.yellow(`${configFilePath} already exists. Replace it?`),
-        default: false
-      }
-    ]);
-    if (replace) {
-      writeFileSync(configFilePath, configContent, 'utf-8');
-      console.log(chalk.green.bold(`\n✅ Replaced prettier.config.js\n`));
-    } else {
-      console.log(chalk.yellow(`\n⚠️  Skipped replacing prettier.config.js\n`));
-    }
-  } else {
-    writeFileSync(configFilePath, configContent, 'utf-8');
-    console.log(chalk.green.bold(`\n✅ Created prettier.config.js\n`));
-  }
-  return { tailwindCssVersion };
-};
+  packageJson: PackageJson | null,
+  tailwind: TailwindOptions | undefined
+): Promise<void> => {
+  // Without "type": "module" a .js file would be treated as CommonJS.
+  const fileName =
+    packageJson?.type === 'module' ?
+      'prettier.config.js'
+    : 'prettier.config.mjs';
+  const configFilePath = join(projectPath, fileName);
 
-const createPrettierIgnoreFile = async (): Promise<void> => {
-  const prettierIgnorePath = resolve(projectPath, '.prettierignore');
-  if (existsSync(prettierIgnorePath)) {
-    const { replace } = await inquirer.prompt([
-      {
-        type: 'confirm',
-        name: 'replace',
-        message: chalk.yellow(`${prettierIgnorePath} already exists. Replace it?`),
-        default: false
-      }
-    ]);
-    if (replace) {
-      writeFileSync(prettierIgnorePath, prettierIgnoreData.join('\n'));
-      console.log(chalk.green.bold('\n✅ Replaced .prettierignore with common patterns'));
-    } else {
-      console.log(chalk.yellow('\n⚠️  Skipped replacing .prettierignore'));
-    }
-  } else {
-    writeFileSync(prettierIgnorePath, prettierIgnoreData.join('\n'));
-    console.log(chalk.green.bold('\n✅ Created .prettierignore with common patterns'));
-  }
-};
-
-const addScriptsToPackageJson = (): void => {
-  const packageJsonPath = resolve(projectPath, 'package.json');
-  if (!existsSync(packageJsonPath)) {
-    console.error(chalk.red.bold('\n❌ package.json not found. Run this in your project root!'));
-    process.exit(1);
-  }
-  try {
-    const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
-    packageJson.scripts = {
-      ...packageJson.scripts,
-      ...prettierScripts
-    };
-    writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2));
-    console.log(chalk.green.bold('\n✅ Added Prettier scripts to package.json:'));
-    console.log(chalk.cyan('   prettier:check') + ' - Check formatting');
-    console.log(chalk.cyan('   prettier') + '      - Format files');
-  } catch (error) {
-    console.error(
-      chalk.red.bold('\n❌ Failed to update package.json:'),
-      (error as Error).message
+  const conflicting = otherPrettierConfigFiles.filter(
+    (file) => file !== fileName && existsSync(join(projectPath, file))
+  );
+  if (packageJson?.prettier !== undefined)
+    conflicting.push('package.json → "prettier"');
+  if (conflicting.length) {
+    warn(
+      `Other Prettier config found: ${conflicting.join(', ')}.\n   Remove it so Prettier uses ${fileName}.`
     );
-    process.exit(1);
+  }
+
+  if (
+    existsSync(configFilePath) &&
+    !(await confirm(
+      chalk.yellow(`${fileName} already exists. Replace it?`),
+      false
+    ))
+  ) {
+    warn(`Skipped ${fileName}`);
+    return;
+  }
+  writeFileSync(configFilePath, createPrettierConfigContent(tailwind), 'utf-8');
+  success(`Wrote ${fileName}`);
+};
+
+/** Appends any missing patterns instead of overwriting the user's file. */
+const updatePrettierIgnoreFile = (): void => {
+  const filePath = join(projectPath, '.prettierignore');
+  const existing =
+    existsSync(filePath) ? readFileSync(filePath, 'utf-8') : undefined;
+  const present = new Set(
+    (existing ?? '').split(/\r?\n/).map((line) => line.trim())
+  );
+  const missing = prettierIgnorePatterns.filter(
+    (pattern) => !present.has(pattern)
+  );
+  if (!missing.length) {
+    success('.prettierignore is already up to date');
+    return;
+  }
+  const prefix =
+    existing === undefined || existing === '' ? ''
+    : existing.endsWith('\n') ? '\n'
+    : '\n\n';
+  writeFileSync(filePath, `${existing ?? ''}${prefix}${missing.join('\n')}\n`);
+  success(
+    existing === undefined ?
+      'Created .prettierignore'
+    : `Added ${missing.length} pattern(s) to .prettierignore`
+  );
+};
+
+const addScriptsToPackageJson = (packageJson: PackageJson): void => {
+  packageJson.scripts = { ...packageJson.scripts, ...prettierScripts };
+  try {
+    writePackageJson(projectPath, packageJson);
+    success('Added "prettier" and "prettier:check" scripts to package.json');
+  } catch (error) {
+    fail('Failed to update package.json:', error);
   }
 };
 
 const main = async (): Promise<void> => {
-  printBanner();
-  const { isTailwindEnabled } = await inquirer.prompt([
-    {
-      type: 'confirm',
-      name: 'isTailwindEnabled',
-      message: chalk.bold('Configure Prettier for Tailwind CSS?'),
-      default: true
-    }
-  ]);
-  await installDependencies(isTailwindEnabled ? ['prettier-plugin-tailwindcss'] : []);
-  const { tailwindCssVersion } = await createPrettierConfigFile(isTailwindEnabled);
-  await createPrettierIgnoreFile();
-  addScriptsToPackageJson();
+  console.clear();
+  console.log(chalk.bgBlue.white.bold('  PRETTIER CONFIGURATION SETUP  '));
   printLine();
-  console.log(chalk.green.bold('\n🎉 Prettier setup complete!'));
+
+  let packageJson: PackageJson | null = null;
+  try {
+    packageJson = readPackageJson(projectPath);
+  } catch (error) {
+    fail('Could not parse package.json:', error);
+  }
+  if (!packageJson) {
+    return fail('package.json not found. Run this in your project root!');
+  }
+
+  const packageManager = getPackageManager(projectPath, packageJson);
+  console.log(`Package manager: ${chalk.cyan(packageManager)}`);
+
+  const withTailwind = await confirm(
+    chalk.bold('Configure Prettier for Tailwind CSS?'),
+    hasTailwind(packageJson)
+  );
+  const tailwind =
+    withTailwind ? resolveTailwindOptions(packageJson) : undefined;
+  if (tailwind) {
+    console.log(`Tailwind CSS: ${chalk.cyan(`v${tailwind.options.version}`)}`);
+  }
+
+  installDependencies(packageManager, withTailwind);
+
+  // Re-read: the install step just added devDependencies to package.json.
+  packageJson = readPackageJson(projectPath) ?? packageJson;
+  await createPrettierConfigFile(packageJson, tailwind?.options);
+  updatePrettierIgnoreFile();
+  addScriptsToPackageJson(packageJson);
+
+  console.log();
+  printLine();
+  console.log(chalk.green.bold('🎉 Prettier setup complete!'));
   printLine();
   console.log(chalk.bold('\nNext steps:'));
-  if (isTailwindEnabled && tailwindCssVersion === 4) {
+  if (tailwind?.needsReview) {
+    const key =
+      tailwind.options.version === 3 ? 'tailwindConfig' : 'tailwindStylesheet';
     console.log(
-      chalk.yellow(`📢 Update main CSS File Path in prettier.config.js.`)
+      chalk.yellow(
+        `- Set ${chalk.bold(key)} in your Prettier config to the correct path`
+      )
     );
   }
-  console.log(`- Run ${chalk.cyan('npm run prettier:check')} to verify formatting`);
-  console.log(`- Run ${chalk.cyan('npm run prettier')} to format your code`);
+  console.log(
+    `- Run ${chalk.cyan(runScriptCommand(packageManager, 'prettier:check'))} to check formatting`
+  );
+  console.log(
+    `- Run ${chalk.cyan(runScriptCommand(packageManager, 'prettier'))} to format your code`
+  );
   printLine();
 };
 
 main().catch((error: unknown) => {
-  console.error(chalk.red.bold('\n❌ Unexpected error:'), (error as Error).message);
-  process.exit(1);
+  // Ctrl+C during a prompt.
+  if (error instanceof Error && error.name === 'ExitPromptError') {
+    console.log(chalk.yellow('\nSetup cancelled.'));
+    process.exit(130);
+  }
+  fail('Unexpected error:', error);
 });

@@ -1,16 +1,27 @@
-const installDependenciesCommand = (
-  packageManager: string,
-  dependencies: string[]
-): string => {
-  switch (packageManager) {
-    case 'npm':
-      return `npm install --save-dev ${dependencies.join(' ')}`;
-    case 'pnpm':
-      return `pnpm add -D ${dependencies.join(' ')}`;
-    case 'bun':
-      return `bun add -D ${dependencies.join(' ')}`;
-    default:
-      return `npm install --save-dev ${dependencies.join(' ')}`;
-  }
+import type { PackageManager } from './getPackageManager.js';
+
+const addDevCommands: Record<PackageManager, string> = {
+  npm: 'npm install --save-dev',
+  pnpm: 'pnpm add -D',
+  yarn: 'yarn add -D',
+  bun: 'bun add -D'
 };
+
+const runCommands: Record<PackageManager, string> = {
+  npm: 'npm run',
+  pnpm: 'pnpm',
+  yarn: 'yarn',
+  bun: 'bun run'
+};
+
+const installDependenciesCommand = (
+  packageManager: PackageManager,
+  dependencies: string[]
+): string => `${addDevCommands[packageManager]} ${dependencies.join(' ')}`;
+
+export const runScriptCommand = (
+  packageManager: PackageManager,
+  script: string
+): string => `${runCommands[packageManager]} ${script}`;
+
 export default installDependenciesCommand;

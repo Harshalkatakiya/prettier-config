@@ -1,78 +1,89 @@
 {
   "name": "@harshalkatakiya/prettier-config",
-  "version": "1.0.29",
-  "type": "module",
-  "description": "Harshal Katakiya's Prettier config",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": "./dist/index.js"
+  "version": "1.1.0",
+  "description": "Shareable, opinionated Prettier config with Tailwind CSS support and a one-command CLI setup",
+  "keywords": [
+    "prettier",
+    "prettier-config",
+    "prettier-shareable-config",
+    "prettier-plugin-tailwindcss",
+    "tailwindcss",
+    "tailwind",
+    "formatter",
+    "code-style",
+    "javascript",
+    "typescript",
+    "react",
+    "nextjs",
+    "cli"
+  ],
+  "homepage": "https://github.com/Harshalkatakiya/prettier-config#readme",
+  "bugs": {
+    "url": "https://github.com/Harshalkatakiya/prettier-config/issues"
   },
-  "bin": {
-    "add": "dist/add.js"
-  },
-  "prettier": "./dist/index.js",
-  "scripts": {
-    "build": "tsc",
-    "lint": "eslint . --fix",
-    "prettier:check": "prettier -c .",
-    "prettier": "prettier -w -u .",
-    "prepare": "husky",
-    "release": "npm version patch && npm publish --access public --tag latest"
-  },
-  "dependencies": {
-    "chalk": "^5.6.2",
-    "inquirer": "^13.0.2"
-  },
-  "devDependencies": {
-    "@types/node": "^25.0.1",
-    "husky": "^9.1.7",
-    "lint-staged": "^16.2.7",
-    "prettier": "^3.7.4",
-    "typescript": "^5.9.3"
-  },
-  "lint-staged": {
-    "**/*": "prettier -w -u ."
-  },
-  "license": "MIT",
-  "homepage": "https://www.npmjs.com/package/@harshalkatakiya/prettier-config",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Harshalkatakiya/prettier-config.git"
   },
-  "bugs": {
-    "url": "https://github.com/Harshalkatakiya/prettier-config/issues"
+  "license": "MIT",
+  "author": {
+    "name": "Harshal Katakiya",
+    "email": "katakiyaharshl001@gmail.com",
+    "url": "https://github.com/Harshalkatakiya"
   },
-  "publishConfig": {
-    "access": "public"
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "prettier-config": "./dist/add.js",
+    "add": "./dist/add.js"
   },
   "files": [
     "dist",
     "README.md",
     "LICENSE"
   ],
-  "author": {
-    "name": "Harshal Katakiya",
-    "email": "katakiyaharshl001@gmail.com",
-    "url": "https://github.com/Harshalkatakiya"
+  "prettier": "./dist/index.js",
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc",
+    "type-check": "tsc --noEmit",
+    "prettier:check": "prettier -c .",
+    "prettier": "prettier -w -u .",
+    "prepare": "husky",
+    "prepublishOnly": "npm run build",
+    "release": "npm version patch && npm publish --access public --tag latest"
   },
-  "keywords": [
-    "Prettier Config",
-    "Shareable Prettier Config",
-    "Prettier Tailwind CSS",
-    "Prettier Configuration for JavaScript",
-    "Prettier Configuration for TypeScript",
-    "Tailwind CSS Prettier Plugin",
-    "Prettier CLI Setup",
-    "Prettier Plugin TailwindCSS",
-    "Prettier npm Package",
-    "Prettier Config for React",
-    "Best Prettier Config",
-    "TailwindCSS Formatting with Prettier",
-    "How to Setup Prettier Config",
-    "Prettier Auto Formatting",
-    "Prettier Custom Configuration",
-    "Best Prettier Config for JavaScript",
-    "Best Prettier Config for TypeScript"
-  ]
+  "dependencies": {
+    "chalk": "^6.0.1",
+    "inquirer": "^15.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "prettier": ">=3.5.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "lint-staged": {
+    "**/*": "prettier -w -u"
+  }
 }

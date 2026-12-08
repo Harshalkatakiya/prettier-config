@@ -1,27 +1,23 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
-    "lib": ["ESNext", "DOM"],
-    "module": "ESNext",
-    "moduleResolution": "node",
-    "jsx": "react-jsx",
     "rootDir": "./src",
-    "baseUrl": "./src",
     "outDir": "./dist",
-    "paths": {
-      "@/*": ["./src/*"]
-    },
-    "resolvePackageJsonExports": false,
-    "resolvePackageJsonImports": false,
-    "resolveJsonModule": true,
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
     "declaration": true,
     "sourceMap": false,
-    "esModuleInterop": true,
-    "types": ["node"],
-    "forceConsistentCasingInFileNames": true,
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "eslint.config.js"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src"]
 }

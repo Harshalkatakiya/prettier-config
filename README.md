@@ -30,7 +30,7 @@
 
 ✅ **Opinionated rules** for clean, readable, and maintainable code.  
 🌀 **Built-in Tailwind CSS support** via `prettier-plugin-tailwindcss`.  
-⚡ **Easy CLI setup** – installs dependencies, creates configs, and updates `package.json`. 
+⚡ **Easy CLI setup** – installs dependencies, creates configs, and updates `package.json`.
 📜 **Prettier scripts** for easy formatting and validation.
 
 Whether you’re starting a new project or integrating Prettier into an existing one, this package streamlines your setup process.
@@ -42,7 +42,7 @@ Whether you’re starting a new project or integrating Prettier into an existing
 ✔ **Pre-configured Prettier Rules** – Opinionated defaults for better readability.  
 🎨 **Tailwind CSS Support** – Formats Tailwind classes with `prettier-plugin-tailwindcss`.  
 ⚡ **Automatic Setup** – One command sets up everything in seconds.  
-📂 **Project Type Detection** – Generates `prettier.config.ts` (TypeScript) or `prettier.config.js` (JavaScript).  
+🔍 **Smart Detection** – Detects your package manager (npm, pnpm, yarn, bun), Tailwind CSS version (v3/v4) and main stylesheet.  
 🛠 **Customizable** – Extend or override the base configuration.  
 🚀 **Modern & Up-to-Date** – Works with the latest Prettier and Tailwind CSS versions.
 
@@ -58,10 +58,20 @@ The simplest way to set up Prettier with this configuration is to use the CLI co
 npx @harshalkatakiya/prettier-config add
 ```
 
-✅ **Prompts for Tailwind CSS support** and applies the appropriate configuration.  
-🔄 **Installs dependencies** (`prettier`, `@harshalkatakiya/prettier-config`, and `prettier-plugin-tailwindcss` if needed).  
-📂 **Generates configuration files** (`prettier.config.js` and `.prettierignore`).  
-📜 **Updates `package.json` scripts** to include `prettier` commands.
+✅ **Prompts for Tailwind CSS support** (defaults to yes when `tailwindcss` is installed).  
+🔄 **Installs dependencies** with your package manager (`prettier`, `@harshalkatakiya/prettier-config`, and `prettier-plugin-tailwindcss` if needed).  
+📂 **Generates `prettier.config.js`** (or `prettier.config.mjs` when your project is not `"type": "module"`) and auto-fills the Tailwind config/stylesheet path.  
+🙈 **Creates or extends `.prettierignore`** without removing your existing entries.  
+📜 **Updates `package.json` scripts** to include `prettier` commands.  
+⚠️ **Warns about other Prettier config files** that would conflict.
+
+Skip all prompts and accept the defaults:
+
+```bash
+npx @harshalkatakiya/prettier-config --yes
+```
+
+> Requires **Node.js 22** or later.
 
 > **After setup:**  
 > Check your generated `prettier.config.js`. Update paths if needed.
@@ -95,7 +105,7 @@ npm install --save-dev prettier @harshalkatakiya/prettier-config prettier-plugin
     ...baseConfig,
     plugins: ['prettier-plugin-tailwindcss'],
     tailwindConfig: './tailwind.config.js',
-    tailwindFunctions: ['cn']
+    tailwindFunctions: ['clsx', 'cn', 'cva', 'tw']
   };
   ```
 
@@ -107,8 +117,8 @@ npm install --save-dev prettier @harshalkatakiya/prettier-config prettier-plugin
   export default {
     ...baseConfig,
     plugins: ['prettier-plugin-tailwindcss'],
-    tailwindStylesheet: './src/app/globals.css', // update this path yo your main CSS file
-    tailwindFunctions: ['cn']
+    tailwindStylesheet: './src/app/globals.css', // update this path to your main CSS file
+    tailwindFunctions: ['clsx', 'cn', 'cva', 'tw']
   };
   ```
 
@@ -118,6 +128,9 @@ npm install --save-dev prettier @harshalkatakiya/prettier-config prettier-plugin
 node_modules
 dist
 build
+out
+coverage
+.next
 ```
 
 #### 4️⃣ Update `package.json` Scripts
@@ -148,22 +161,25 @@ The following scripts are added to your `package.json`:
 
 This package comes with the following Prettier rules pre-configured:
 
-| Option                       | Value       | Description                                                 |
-| ---------------------------- | ----------- | ----------------------------------------------------------- |
-| `experimentalTernaries`      | `true`      | Enables experimental ternary formatting.                    |
-| `printWidth`                 | `80`        | The maximum line width.                                     |
-| `tabWidth`                   | `2`         | Number of spaces per indentation level.                     |
-| `useTabs`                    | `false`     | Use spaces for indentation.                                 |
-| `semi`                       | `true`      | Add semicolons at the end of statements.                    |
-| `singleQuote`                | `true`      | Use single quotes instead of double quotes.                 |
-| `quoteProps`                 | `as-needed` | Quote object properties only when required.                 |
-| `jsxSingleQuote`             | `true`      | Use single quotes in JSX.                                   |
-| `trailingComma`              | `none`      | Do not add trailing commas.                                 |
-| `bracketSpacing`             | `true`      | Add spaces between brackets in object literals.             |
-| `bracketSameLine`            | `true`      | Keep the closing bracket of a JSX element on the same line. |
-| `arrowParens`                | `always`    | Always include parentheses in arrow functions.              |
-| `singleAttributePerLine`     | `false`     | Allow multiple attributes on a single line.                 |
-| `embeddedLanguageFormatting` | `auto`      | Automatically format embedded languages.                    |
+| Option                         | Value       | Description                                                 |
+| ------------------------------ | ----------- | ----------------------------------------------------------- |
+| `experimentalTernaries`        | `true`      | Enables experimental ternary formatting.                    |
+| `experimentalOperatorPosition` | `end`       | Put binary operators at the end of wrapped lines.           |
+| `printWidth`                   | `80`        | The maximum line width.                                     |
+| `tabWidth`                     | `2`         | Number of spaces per indentation level.                     |
+| `useTabs`                      | `false`     | Use spaces for indentation.                                 |
+| `semi`                         | `true`      | Add semicolons at the end of statements.                    |
+| `singleQuote`                  | `true`      | Use single quotes instead of double quotes.                 |
+| `quoteProps`                   | `as-needed` | Quote object properties only when required.                 |
+| `jsxSingleQuote`               | `true`      | Use single quotes in JSX.                                   |
+| `trailingComma`                | `none`      | Do not add trailing commas.                                 |
+| `bracketSpacing`               | `true`      | Add spaces between brackets in object literals.             |
+| `objectWrap`                   | `preserve`  | Keep objects multi-line if written that way.                |
+| `bracketSameLine`              | `true`      | Keep the closing bracket of a JSX element on the same line. |
+| `arrowParens`                  | `always`    | Always include parentheses in arrow functions.              |
+| `singleAttributePerLine`       | `false`     | Allow multiple attributes on a single line.                 |
+| `embeddedLanguageFormatting`   | `auto`      | Automatically format embedded languages.                    |
+| `endOfLine`                    | `lf`        | Use Unix line endings.                                      |
 
 **Tailwind-specific settings (if enabled):**
 
@@ -172,15 +188,15 @@ This package comes with the following Prettier rules pre-configured:
   ```js
   plugins: ["prettier-plugin-tailwindcss"],
   tailwindConfig: "./tailwind.config.js",
-  tailwindFunctions: ["cn"]
+  tailwindFunctions: ["clsx", "cn", "cva", "tw"]
   ```
 
 - **Tailwind CSS v4:**
 
   ```js
   plugins: ["prettier-plugin-tailwindcss"],
-  tailwindStylesheet: "./src/app/globals.css", // update this path yo your main CSS file
-  tailwindFunctions: ["cn"]
+  tailwindStylesheet: "./src/app/globals.css", // update this path to your main CSS file
+  tailwindFunctions: ["clsx", "cn", "cva", "tw"]
   ```
 
 ---
